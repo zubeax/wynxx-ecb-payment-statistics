@@ -9,12 +9,12 @@
        DATA DIVISION.
        FILE SECTION.
        FD  OUTFILE
-           RECORDING MODE IS F
-           LABEL RECORDS ARE STANDARD
-           RECORD CONTAINS 32756 CHARACTERS
-           BLOCK CONTAINS 0 RECORDS
+           RECORDING MODE V
+           RECORD IS VARYING IN SIZE FROM 1 TO 4000
+           DEPENDING ON OUT-LEN
+           BLOCK CONTAINS 0
            DATA RECORD IS OUT-REC.
-       01  OUT-REC                  PIC X(32756).
+       01  OUT-REC                    PIC X(4000).
 
        WORKING-STORAGE SECTION.
        01  WS-PROG-NAME             PIC X(08) VALUE 'PAYSTATS'.
@@ -24,6 +24,7 @@
        01  WS-REF-QUARTER           PIC X(2)  VALUE 'Q1'.
        01  WS-DATE-FROM             PIC X(10) VALUE '2025-01-01'.
        01  WS-DATE-TO               PIC X(10) VALUE '2025-03-31'.
+       77  OUT-LEN                    PIC 9(5) COMP VALUE 0.
 
        01  WS-PROGRAM-NAMES.
            05  WS-PGM-SUBINP        PIC X(8) VALUE 'SUBINP'.
@@ -53,6 +54,10 @@
                    15  AE-COUNT     PIC 9(9) COMP.
                    15  AE-TOTAL     PIC 9(13)V99.
 
+       01  WS-AUX.
+           05 WS-POINTER              PIC S9(9) COMP VALUE 1.
+           05 WS-REMAINING            PIC S9(9) COMP VALUE 0.
+
        01  XML-BUFFER               PIC X(32756).
        01  XML-LEN                  PIC 9(9) COMP.
 
@@ -81,13 +86,19 @@
            CALL WS-PGM-SUBFMT USING BY REFERENCE
               WS-COUNTRY
               WS-REF-YEAR WS-REF-HALF WS-REF-QUARTER
-              AGG-TABLE XML-BUFFER
+              AGG-TABLE XML-LEN XML-BUFFER
            END-CALL
 
            OPEN OUTPUT OUTFILE
 
-           MOVE XML-BUFFER TO OUT-REC
-           WRITE OUT-REC
+           MOVE XML-LEN TO WS-REMAINING
+           PERFORM UNTIL WS-REMAINING <= 0
+              COMPUTE OUT-LEN = FUNCTION MIN(WS-REMAINING, 4000)
+              MOVE XML-BUFFER(WS-POINTER:OUT-LEN) TO OUT-REC
+              WRITE OUT-REC
+              ADD OUT-LEN TO WS-POINTER
+              SUBTRACT OUT-LEN FROM WS-REMAINING
+           END-PERFORM
 
            CLOSE OUTFILE
 
